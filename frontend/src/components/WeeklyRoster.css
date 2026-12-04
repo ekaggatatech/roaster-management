@@ -254,3 +254,43 @@
     padding: 15px;
   }
 }
+
+/* Weekly roster table scrolling */
+.weekly-table-wrapper {
+  width: 100%;
+  max-height: 450px;
+  overflow-y: auto;
+  overflow-x: auto;
+  border-radius: 10px;
+  position: relative;
+}
+
+/* Keep table headings visible while scrolling */
+.weekly-table-wrapper thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #edf2f9;
+}
+
+/* Keep table width consistent */
+.weekly-table-wrapper table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* Keep employee names visible horizontally */
+.weekly-table-wrapper th:first-child,
+.weekly-table-wrapper td:first-child {
+  position: sticky;
+  left: 0;
+  background: #ffffff;
+  z-index: 2;
+}
+
+.weekly-table-wrapper thead th:first-child {
+  z-index: 6;
+  background: #edf2f9;
+}
