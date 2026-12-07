@@ -13,6 +13,17 @@ function ShiftRequirementManagement() {
 
   const [requirements, setRequirements] = useState([]);
 
+  // Requirement search and month filter
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const [selectedMonth, setSelectedMonth] = useState(
+    new Date().toISOString().slice(0, 7),
+  );
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const requirementsPerPage = 5;
+
   const [editRequirementId, setEditRequirementId] = useState(null);
 
   const [employees, setEmployees] = useState([]);
@@ -29,6 +40,33 @@ function ShiftRequirementManagement() {
 
   const selectedRequirement = requirements.find(
     (req) => req.id === selectedRequirementId,
+  );
+
+  // Filter requirements by month and department/role
+  const filteredRequirements = requirements.filter((req) => {
+    const matchesMonth = req.shiftDate?.slice(0, 7) === selectedMonth;
+
+    const search = searchTerm.trim().toLowerCase();
+
+    const matchesSearch =
+      (req.department || "").toLowerCase().includes(search) ||
+      (req.requiredRole || "").toLowerCase().includes(search);
+
+    return matchesMonth && matchesSearch;
+  });
+
+  // Pagination calculations
+  const totalPages = Math.ceil(
+    filteredRequirements.length / requirementsPerPage,
+  );
+
+  const indexOfLastRequirement = currentPage * requirementsPerPage;
+
+  const indexOfFirstRequirement = indexOfLastRequirement - requirementsPerPage;
+
+  const currentRequirements = filteredRequirements.slice(
+    indexOfFirstRequirement,
+    indexOfLastRequirement,
   );
 
   const fetchEmployees = async () => {
@@ -385,54 +423,132 @@ function ShiftRequirementManagement() {
 
           <h3>All Shift Requirements</h3>
 
-          <table border="1" cellPadding="10" cellSpacing="0">
-            <thead>
-              <tr>
-                <th>Shift Date</th>
-                <th>Start Time</th>
-                <th>End Date</th>
-                <th>End Time</th>
-                <th>Department</th>
-                <th>Required Role</th>
-                <th>Employee Count</th>
-                <th>Assigned Employees</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
+          {/* Requirement Search and Month Filter */}
+          <div className="requirement-filter-controls">
+            <div className="requirement-search">
+              <label htmlFor="requirementSearch">
+                Search Department / Role:
+              </label>
 
-            <tbody>
-              {requirements.map((req) => (
-                <tr key={req.id}>
-                  <td>{req.shiftDate}</td>
-                  <td>{req.startTime}</td>
-                  <td>{req.endDate || req.shiftDate}</td>
-                  <td>{req.endTime}</td>
-                  <td>{req.department}</td>
-                  <td>{req.requiredRole}</td>
-                  <td>{req.requiredEmployeeCount}</td>
-                  <td>
-                    {req.assignedEmployees?.length > 0
-                      ? req.assignedEmployees
-                          .map((employee) => employee.name)
-                          .join(", ")
-                      : "Not Assigned"}
-                  </td>
-                  <td>{req.status}</td>
+              <div className="requirement-search-box">
+                <input
+                  id="requirementSearch"
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Search department or role..."
+                />
 
-                  <td>
-                    <button type="button" onClick={() => handleEdit(req)}>
-                      Edit
-                    </button>
+                <span className="search-icon" aria-hidden="true">
+                  🔍
+                </span>
+              </div>
+            </div>
 
-                    <button type="button" onClick={() => handleDelete(req.id)}>
-                      Delete
-                    </button>
-                  </td>
+            <div className="requirement-month-filter">
+              <label htmlFor="requirementMonth">Filter by Month:</label>
+
+              <input
+                id="requirementMonth"
+                type="month"
+                value={selectedMonth}
+                onChange={(e) => {
+                  setSelectedMonth(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="requirements-table-wrapper">
+            <table border="1" cellPadding="10" cellSpacing="0">
+              <thead>
+                <tr>
+                  <th>Shift Date</th>
+                  <th>Start Time</th>
+                  <th>End Date</th>
+                  <th>End Time</th>
+                  <th>Department</th>
+                  <th>Required Role</th>
+                  <th>Employee Count</th>
+                  <th>Assigned Employees</th>
+                  <th>Status</th>
+                  <th>Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+                {currentRequirements.map((req) => (
+                  <tr key={req.id}>
+                    <td>{req.shiftDate}</td>
+                    <td>{req.startTime}</td>
+                    <td>{req.endDate || req.shiftDate}</td>
+                    <td>{req.endTime}</td>
+                    <td>{req.department}</td>
+                    <td>{req.requiredRole}</td>
+                    <td>{req.requiredEmployeeCount}</td>
+                    <td>
+                      {req.assignedEmployees?.length > 0
+                        ? req.assignedEmployees
+                            .map((employee) => employee.name)
+                            .join(", ")
+                        : "Not Assigned"}
+                    </td>
+                    <td>{req.status}</td>
+
+                    <td>
+                      <button type="button" onClick={() => handleEdit(req)}>
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(req.id)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {/* Pagination */}
+          <div className="shift-pagination">
+            <span>
+              Showing{" "}
+              {filteredRequirements.length === 0
+                ? 0
+                : indexOfFirstRequirement + 1}
+              {" - "}
+              {Math.min(indexOfLastRequirement, filteredRequirements.length)}
+              {" of "}
+              {filteredRequirements.length} requirements
+            </span>
+
+            <div className="pagination-buttons">
+              <button
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((page) => page - 1)}
+              >
+                Previous
+              </button>
+
+              <span>
+                Page {currentPage} of {Math.max(totalPages, 1)}
+              </span>
+
+              <button
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((page) => page + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
         </>
       )}
 

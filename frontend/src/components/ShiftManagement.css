@@ -218,47 +218,161 @@
     flex-wrap: wrap;
   }
 }
-/* Shift List Filter Controls */
+
+/* =================================
+   EMPLOYEE SEARCH
+================================= */
+
 .shift-filter-controls {
   display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 20px;
-  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 15px;
   margin: 20px 0 25px;
-  padding: 20px;
+  padding: 18px 20px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
-.shift-filter-controls select,
+.shift-filter-controls label {
+  font-size: 15px;
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
+  margin: 0;
+}
+
 .shift-filter-controls input {
+  width: 420px;
+  max-width: 100%;
   padding: 12px 14px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   font-size: 14px;
-  background-color: white;
-  min-width: 180px;
+  background-color: #ffffff;
+  outline: none;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 
-.shift-filter-controls label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: 600;
-  color: #334155;
+.shift-filter-controls input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
-.shift-filter-controls button {
-  padding: 13px 22px;
-  border: none;
+/* Responsive Search */
+
+@media (max-width: 600px) {
+  .shift-filter-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .shift-filter-controls input {
+    width: 100%;
+  }
+}
+
+/* Scrollable Shift List */
+.shift-table-wrapper {
+  max-height: 450px;
+  overflow-y: auto;
+  overflow-x: auto;
   border-radius: 8px;
-  background-color: #2563eb;
-  color: white;
-  font-weight: 600;
-  cursor: pointer;
 }
 
-.shift-filter-controls button:hover {
-  background-color: #1d4ed8;
+/* Keep table header visible while scrolling */
+.shift-table-wrapper thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f1f5fb;
+}
+
+/* Keep table width consistent */
+.shift-table-wrapper table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* Search input with lens icon */
+.employee-search-box {
+  position: relative;
+  width: 420px;
+  max-width: 100%;
+}
+
+.employee-search-box input {
+  width: 100%;
+  padding: 12px 40px 12px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+}
+
+.employee-search-box .search-icon {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  pointer-events: none;
+}
+
+/* =================================
+   SHIFT LIST PAGINATION
+================================= */
+
+.shift-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 10px;
+  margin-top: 12px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.pagination-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pagination-buttons button {
+  padding: 9px 16px;
+  border: 1px solid #dce3ec;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.pagination-buttons button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pagination-buttons button:not(:disabled):hover {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+@media (max-width: 600px) {
+  .shift-pagination {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .pagination-buttons {
+    width: 100%;
+    justify-content: space-between;
+  }
 }

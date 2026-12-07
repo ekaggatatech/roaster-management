@@ -97,6 +97,20 @@ const generateRecommendations = async (req, res) => {
     const remainingPositions =
       requirement.requiredEmployeeCount - assignedEmployeeIds.length;
 
+    // Stop AI allocation if the requirement is already filled
+    if (requirement.status === "Filled" || remainingPositions <= 0) {
+      return res.status(409).json({
+        message: "This shift requirement is already filled",
+        requirementId,
+        requiredEmployeeCount: requirement.requiredEmployeeCount,
+        alreadyAssignedCount: assignedEmployeeIds.length,
+        remainingPositions: 0,
+        eligibleEmployeeCount: 0,
+        selectedEmployeeCount: 0,
+        selectedEmployees: [],
+      });
+    }
+
     // Step 2: Fetch all employees
     const employeeSnapshot = await db.collection("employees").get();
 

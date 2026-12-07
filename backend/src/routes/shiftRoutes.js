@@ -112,6 +112,140 @@ router.post("/", async (req, res) => {
       });
     }
 
+    // Check employee availability and weekly maximum hours
+    const availabilityDoc = await db
+      .collection("employeeAvailability")
+      .doc(employeeId)
+      .get();
+
+    if (!availabilityDoc.exists) {
+      return res.status(400).json({
+        message: "Employee availability details not found",
+      });
+    }
+
+    const availability = availabilityDoc.data();
+
+    const maxHoursPerWeek = Number(availability.maxHoursPerWeek);
+
+    if (!Number.isFinite(maxHoursPerWeek) || maxHoursPerWeek <= 0) {
+      return res.status(400).json({
+        message: "Invalid maximum weekly hours",
+      });
+    }
+
+    // Check unavailable dates
+    const unavailableDates = availability.unavailableDates || [];
+
+    if (unavailableDates.includes(shiftDate)) {
+      return res.status(400).json({
+        message: "Employee is unavailable on this date",
+      });
+    }
+
+    // Check weekday availability
+    const dayNames = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ];
+
+    const shiftDay = new Date(`${shiftDate}T00:00:00.000Z`).getUTCDay();
+
+    const dayName = dayNames[shiftDay];
+
+    if (availability.weeklyAvailability?.[dayName] !== "Available") {
+      return res.status(400).json({
+        message: `${dayName} is not marked as Available`,
+      });
+    }
+
+    // Calculate weekly hours using Monday-Sunday weeks
+    const getWeekBounds = (dateString) => {
+      const date = new Date(`${dateString}T00:00:00.000Z`);
+
+      const day = date.getUTCDay();
+      const difference = day === 0 ? -6 : 1 - day;
+
+      const monday = new Date(date);
+      monday.setUTCDate(date.getUTCDate() + difference);
+
+      const nextMonday = new Date(monday);
+      nextMonday.setUTCDate(monday.getUTCDate() + 7);
+
+      return {
+        weekStart: monday,
+        weekEnd: nextMonday,
+      };
+    };
+
+    const getHoursWithinWeek = (shift, weekStart, weekEnd) => {
+      const shiftStart = new Date(
+        `${shift.shiftDate}T${shift.startTime}:00.000Z`,
+      );
+
+      const shiftEnd = new Date(
+        `${shift.endDate || shift.shiftDate}T${shift.endTime}:00.000Z`,
+      );
+
+      const actualStart = Math.max(shiftStart.getTime(), weekStart.getTime());
+
+      const actualEnd = Math.min(shiftEnd.getTime(), weekEnd.getTime());
+
+      return actualEnd > actualStart
+        ? (actualEnd - actualStart) / (1000 * 60 * 60)
+        : 0;
+    };
+
+    // Check every week touched by this shift
+    const lastIncludedTime = endDateTime.getTime() - 1;
+
+    let weekDate = new Date(`${shiftDate}T00:00:00.000Z`);
+
+    const lastWeekDate = new Date(lastIncludedTime);
+
+    while (weekDate <= lastWeekDate) {
+      const weekDateString = weekDate.toISOString().slice(0, 10);
+
+      const { weekStart, weekEnd } = getWeekBounds(weekDateString);
+
+      const existingWeeklyHours = existingShifts.docs.reduce((total, doc) => {
+        const existingShift = doc.data();
+
+        if (existingShift.status !== "Assigned") {
+          return total;
+        }
+
+        return total + getHoursWithinWeek(existingShift, weekStart, weekEnd);
+      }, 0);
+
+      const newShiftHours = getHoursWithinWeek(
+        {
+          shiftDate,
+          startTime,
+          endDate: finalEndDate,
+          endTime,
+        },
+        weekStart,
+        weekEnd,
+      );
+
+      if (existingWeeklyHours + newShiftHours > maxHoursPerWeek) {
+        return res.status(400).json({
+          message:
+            `Weekly maximum of ${maxHoursPerWeek} hours would be exceeded. ` +
+            `Existing hours: ${existingWeeklyHours}. ` +
+            `Additional hours: ${newShiftHours}.`,
+        });
+      }
+
+      weekDate = new Date(weekEnd);
+    }
+
     // Prepare shift data
     const newShift = {
       employeeId,
@@ -327,6 +461,297 @@ router.delete("/:id", async (req, res) => {
   } catch (error) {
     res.status(500).json({
       message: "Error deleting shift",
+      error: error.message,
+    });
+  }
+});
+
+// POST API - Create multiple daily shifts (Weekly / Monthly)
+router.post("/bulk", async (req, res) => {
+  try {
+    const { employeeId, startDate, endDate, startTime, endTime } = req.body;
+
+    const isValidDate = (date) => {
+      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return false;
+      }
+
+      const parsed = new Date(`${date}T00:00:00.000Z`);
+
+      return (
+        !Number.isNaN(parsed.getTime()) &&
+        parsed.toISOString().slice(0, 10) === date
+      );
+    };
+
+    const isValidTime = (time) =>
+      typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+
+    if (!employeeId || !startDate || !endDate || !startTime || !endTime) {
+      return res.status(400).json({
+        message: "Please provide employee, date range and shift timings",
+      });
+    }
+
+    if (
+      !isValidDate(startDate) ||
+      !isValidDate(endDate) ||
+      startDate > endDate
+    ) {
+      return res.status(400).json({
+        message: "Invalid date range",
+      });
+    }
+
+    if (!isValidTime(startTime) || !isValidTime(endTime)) {
+      return res.status(400).json({
+        message: "Invalid time. Use HH:mm format",
+      });
+    }
+
+    const employeeDoc = await db.collection("employees").doc(employeeId).get();
+
+    if (!employeeDoc.exists) {
+      return res.status(404).json({
+        message: "Employee not found",
+      });
+    }
+
+    const availabilityDoc = await db
+      .collection("employeeAvailability")
+      .doc(employeeId)
+      .get();
+
+    if (!availabilityDoc.exists) {
+      return res.status(400).json({
+        message: "Employee availability details not found",
+      });
+    }
+
+    const availability = availabilityDoc.data();
+    const maxHoursPerWeek = Number(availability.maxHoursPerWeek);
+
+    if (!Number.isFinite(maxHoursPerWeek) || maxHoursPerWeek <= 0) {
+      return res.status(400).json({
+        message: "Invalid maximum weekly hours",
+      });
+    }
+
+    const existingSnapshot = await db
+      .collection("shifts")
+      .where("employeeId", "==", employeeId)
+      .get();
+
+    const existingShifts = existingSnapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data(),
+    }));
+
+    const plannedShifts = [];
+    const skippedDates = [];
+
+    const dayNames = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ];
+
+    const getWeekBounds = (dateString) => {
+      const date = new Date(`${dateString}T00:00:00.000Z`);
+      const day = date.getUTCDay();
+      const difference = day === 0 ? -6 : 1 - day;
+
+      const monday = new Date(date);
+      monday.setUTCDate(date.getUTCDate() + difference);
+
+      const nextMonday = new Date(monday);
+      nextMonday.setUTCDate(monday.getUTCDate() + 7);
+
+      return {
+        weekStart: monday,
+        weekEnd: nextMonday,
+      };
+    };
+
+    const getShiftHoursWithinWeek = (shift, weekStart, weekEnd) => {
+      const shiftStart = new Date(
+        `${shift.shiftDate}T${shift.startTime}:00.000Z`,
+      );
+
+      const shiftEnd = new Date(
+        `${shift.endDate || shift.shiftDate}T${shift.endTime}:00.000Z`,
+      );
+
+      const actualStart = Math.max(shiftStart.getTime(), weekStart.getTime());
+
+      const actualEnd = Math.min(shiftEnd.getTime(), weekEnd.getTime());
+
+      return actualEnd > actualStart
+        ? (actualEnd - actualStart) / (1000 * 60 * 60)
+        : 0;
+    };
+
+    const hasConflict = (newShift, otherShift) => {
+      const newStart = new Date(
+        `${newShift.shiftDate}T${newShift.startTime}:00.000Z`,
+      );
+
+      const newEnd = new Date(
+        `${newShift.endDate}T${newShift.endTime}:00.000Z`,
+      );
+
+      const otherStart = new Date(
+        `${otherShift.shiftDate}T${otherShift.startTime}:00.000Z`,
+      );
+
+      const otherEnd = new Date(
+        `${otherShift.endDate || otherShift.shiftDate}T${otherShift.endTime}:00.000Z`,
+      );
+
+      return newStart < otherEnd && newEnd > otherStart;
+    };
+
+    const currentDate = new Date(`${startDate}T00:00:00.000Z`);
+    const lastDate = new Date(`${endDate}T00:00:00.000Z`);
+
+    while (currentDate <= lastDate) {
+      const dateString = currentDate.toISOString().slice(0, 10);
+      const dayName = dayNames[currentDate.getUTCDay()];
+
+      // Check weekly availability
+      if (availability.weeklyAvailability?.[dayName] !== "Available") {
+        skippedDates.push({
+          date: dateString,
+          reason: `${dayName} is not marked as Available`,
+        });
+
+        currentDate.setUTCDate(currentDate.getUTCDate() + 1);
+        continue;
+      }
+
+      // Check specific unavailable dates
+      if ((availability.unavailableDates || []).includes(dateString)) {
+        skippedDates.push({
+          date: dateString,
+          reason: "Employee is unavailable on this date",
+        });
+
+        currentDate.setUTCDate(currentDate.getUTCDate() + 1);
+        continue;
+      }
+
+      // Calculate the end date for an overnight shift
+      const shiftStart = new Date(`${dateString}T${startTime}:00.000Z`);
+
+      let shiftEnd = new Date(`${dateString}T${endTime}:00.000Z`);
+
+      if (shiftEnd <= shiftStart) {
+        shiftEnd.setUTCDate(shiftEnd.getUTCDate() + 1);
+      }
+
+      const duration =
+        (shiftEnd.getTime() - shiftStart.getTime()) / (1000 * 60 * 60);
+
+      if (duration > 24) {
+        skippedDates.push({
+          date: dateString,
+          reason: "Shift duration cannot exceed 24 hours",
+        });
+
+        currentDate.setUTCDate(currentDate.getUTCDate() + 1);
+        continue;
+      }
+
+      const newShift = {
+        employeeId,
+        employeeName: employeeDoc.data().name,
+        shiftDate: dateString,
+        startTime,
+        endDate: shiftEnd.toISOString().slice(0, 10),
+        endTime,
+        status: "Assigned",
+        createdAt: new Date(),
+      };
+
+      // Check conflicts with existing and newly planned shifts
+      const allShifts = [...existingShifts, ...plannedShifts];
+
+      if (allShifts.some((shift) => hasConflict(newShift, shift))) {
+        skippedDates.push({
+          date: dateString,
+          reason: "An existing shift conflicts with this timing",
+        });
+
+        currentDate.setUTCDate(currentDate.getUTCDate() + 1);
+        continue;
+      }
+
+      // Check weekly hours for this specific week
+      const { weekStart, weekEnd } = getWeekBounds(dateString);
+
+      const existingWeeklyHours = existingShifts.reduce((total, shift) => {
+        if (shift.status !== "Assigned") return total;
+
+        return total + getShiftHoursWithinWeek(shift, weekStart, weekEnd);
+      }, 0);
+
+      const plannedWeeklyHours = plannedShifts.reduce((total, shift) => {
+        return total + getShiftHoursWithinWeek(shift, weekStart, weekEnd);
+      }, 0);
+
+      const newShiftHours = getShiftHoursWithinWeek(
+        newShift,
+        weekStart,
+        weekEnd,
+      );
+
+      if (
+        existingWeeklyHours + plannedWeeklyHours + newShiftHours >
+        maxHoursPerWeek
+      ) {
+        skippedDates.push({
+          date: dateString,
+          reason: `Weekly maximum of ${maxHoursPerWeek} hours would be exceeded`,
+        });
+
+        currentDate.setUTCDate(currentDate.getUTCDate() + 1);
+        continue;
+      }
+
+      plannedShifts.push(newShift);
+
+      currentDate.setUTCDate(currentDate.getUTCDate() + 1);
+    }
+
+    // Save all eligible shifts together
+    if (plannedShifts.length > 0) {
+      const batch = db.batch();
+
+      plannedShifts.forEach((shift) => {
+        const shiftRef = db.collection("shifts").doc();
+        batch.set(shiftRef, shift);
+      });
+
+      await batch.commit();
+    }
+
+    return res.status(200).json({
+      message: "Bulk shift creation completed",
+      employeeId,
+      createdCount: plannedShifts.length,
+      skippedCount: skippedDates.length,
+      createdShifts: plannedShifts,
+      skippedDates,
+    });
+  } catch (error) {
+    console.error("Bulk shift creation error:", error);
+
+    return res.status(500).json({
+      message: "Error creating bulk shifts",
       error: error.message,
     });
   }

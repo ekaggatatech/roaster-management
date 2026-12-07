@@ -5,6 +5,17 @@ function ShiftSwapManagement() {
   const [employees, setEmployees] = useState([]);
   const [requests, setRequests] = useState([]);
 
+  // Month Filter
+  const [selectedMonth, setSelectedMonth] = useState(
+    new Date().toISOString().slice(0, 7),
+  );
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const requestsPerPage = 5;
+
+  const [searchTerm, setSearchTerm] = useState("");
+
   // Shift Swap Form State
   const [requesterEmployeeId, setRequesterEmployeeId] = useState("");
   const [targetEmployeeId, setTargetEmployeeId] = useState("");
@@ -79,6 +90,44 @@ function ShiftSwapManagement() {
 
     return employee ? employee.name : "Unknown Employee";
   };
+
+  // Filter swap requests by employee name and month
+  const filteredRequests = requests.filter((request) => {
+    const search = searchTerm.trim().toLowerCase();
+
+    const requesterName = getEmployeeName(
+      request.requesterEmployeeId,
+    ).toLowerCase();
+
+    const targetName = getEmployeeName(request.targetEmployeeId).toLowerCase();
+
+    const matchesSearch =
+      requesterName.includes(search) || targetName.includes(search);
+
+    const requesterShift = shifts.find(
+      (shift) => String(shift.id) === String(request.requesterShiftId),
+    );
+
+    const targetShift = shifts.find(
+      (shift) => String(shift.id) === String(request.targetShiftId),
+    );
+
+    const matchesMonth =
+      requesterShift?.shiftDate?.slice(0, 7) === selectedMonth ||
+      targetShift?.shiftDate?.slice(0, 7) === selectedMonth;
+
+    return matchesSearch && matchesMonth;
+  });
+
+  const totalPages = Math.ceil(filteredRequests.length / requestsPerPage);
+
+  const indexOfLastRequest = currentPage * requestsPerPage;
+  const indexOfFirstRequest = indexOfLastRequest - requestsPerPage;
+
+  const currentRequests = filteredRequests.slice(
+    indexOfFirstRequest,
+    indexOfLastRequest,
+  );
 
   // Employee Accept / Reject response
   const employeeResponse = async (request, responseType) => {
@@ -284,87 +333,157 @@ function ShiftSwapManagement() {
 
       <button onClick={fetchSwapRequests}>Refresh Requests</button>
 
+      <div className="swap-filter-controls">
+        <div className="swap-search-box">
+          <label htmlFor="swapEmployeeSearch">Search Employee:</label>
+
+          <div className="swap-search-input">
+            <input
+              id="swapEmployeeSearch"
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search requester or target employee..."
+            />
+            <span className="search-icon">🔍</span>
+          </div>
+        </div>
+
+        <div className="swap-month-filter">
+          <label htmlFor="swapMonth">Filter by Month:</label>
+
+          <input
+            id="swapMonth"
+            type="month"
+            value={selectedMonth}
+            onChange={(e) => {
+              setSelectedMonth(e.target.value);
+              setCurrentPage(1);
+            }}
+          />
+        </div>
+      </div>
+
       {loading && <p>Loading swap requests...</p>}
 
       {error && <p>{error}</p>}
 
-      {!loading && !error && requests.length === 0 && (
+      {!loading && !error && filteredRequests.length === 0 && (
         <p>No swap requests found.</p>
       )}
 
-      {!loading &&
-        requests.map((request) => (
-          <div className="swap-card" key={request.id}>
-            <h3>Swap Request</h3>
+      {!loading && !error && filteredRequests.length > 0 && (
+        <>
+          <div className="swap-table-wrapper">
+            <table className="swap-table">
+              <thead>
+                <tr>
+                  <th>Requester</th>
+                  <th>Target Employee</th>
+                  <th>Employee Response</th>
+                  <th>Manager Response</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
 
-            <p>
-              <strong>Request ID:</strong> {request.id}
-            </p>
+              <tbody>
+                {currentRequests.map((request) => (
+                  <tr key={request.id}>
+                    <td>{getEmployeeName(request.requesterEmployeeId)}</td>
+                    <td>{getEmployeeName(request.targetEmployeeId)}</td>
+                    <td>{request.employeeResponse}</td>
+                    <td>{request.managerResponse}</td>
+                    <td>
+                      <span className="swap-status">{request.status}</span>
+                    </td>
+                    <td>
+                      {request.employeeResponse === "Pending" &&
+                        request.status === "Pending" && (
+                          <>
+                            <button
+                              disabled={processingId === request.id}
+                              onClick={() =>
+                                employeeResponse(request, "Accepted")
+                              }
+                            >
+                              Accept
+                            </button>
 
-            <p>
-              <strong>Requester Employee:</strong>{" "}
-              {getEmployeeName(request.requesterEmployeeId)}
-            </p>
+                            <button
+                              className="swap-reject-btn"
+                              disabled={processingId === request.id}
+                              onClick={() =>
+                                employeeResponse(request, "Rejected")
+                              }
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
 
-            <p>
-              <strong>Target Employee:</strong>{" "}
-              {getEmployeeName(request.targetEmployeeId)}
-            </p>
+                      {request.employeeResponse === "Accepted" &&
+                        request.managerResponse === "Pending" &&
+                        request.status === "Pending" && (
+                          <>
+                            <button
+                              disabled={processingId === request.id}
+                              onClick={() =>
+                                managerResponse(request, "Approved")
+                              }
+                            >
+                              Approve
+                            </button>
 
-            <p>
-              <strong>Employee Response:</strong> {request.employeeResponse}
-            </p>
-
-            <p>
-              <strong>Manager Response:</strong> {request.managerResponse}
-            </p>
-
-            <p>
-              <strong>Status:</strong> {request.status}
-            </p>
-
-            {/* Employee Accept / Reject Buttons */}
-            {request.employeeResponse === "Pending" &&
-              request.status === "Pending" && (
-                <div>
-                  <button
-                    disabled={processingId === request.id}
-                    onClick={() => employeeResponse(request, "Accepted")}
-                  >
-                    {processingId === request.id ? "Processing..." : "Accept"}
-                  </button>
-
-                  <button
-                    disabled={processingId === request.id}
-                    onClick={() => employeeResponse(request, "Rejected")}
-                  >
-                    Reject
-                  </button>
-                </div>
-              )}
-
-            {/* Manager Approve / Reject Buttons */}
-            {request.employeeResponse === "Accepted" &&
-              request.managerResponse === "Pending" &&
-              request.status === "Pending" && (
-                <div>
-                  <button
-                    disabled={processingId === request.id}
-                    onClick={() => managerResponse(request, "Approved")}
-                  >
-                    {processingId === request.id ? "Processing..." : "Approve"}
-                  </button>
-
-                  <button
-                    disabled={processingId === request.id}
-                    onClick={() => managerResponse(request, "Rejected")}
-                  >
-                    Reject
-                  </button>
-                </div>
-              )}
+                            <button
+                              className="swap-reject-btn"
+                              disabled={processingId === request.id}
+                              onClick={() =>
+                                managerResponse(request, "Rejected")
+                              }
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ))}
+
+          {/* Pagination */}
+          <div className="swap-pagination">
+            <span>
+              Showing {indexOfFirstRequest + 1} -{" "}
+              {Math.min(indexOfLastRequest, filteredRequests.length)}
+              {" of "}
+              {filteredRequests.length} requests
+            </span>
+
+            <div>
+              <button
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((prev) => prev - 1)}
+              >
+                Previous
+              </button>
+
+              <span>
+                Page {currentPage} of {totalPages}
+              </span>
+
+              <button
+                disabled={currentPage >= totalPages}
+                onClick={() => setCurrentPage((prev) => prev + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

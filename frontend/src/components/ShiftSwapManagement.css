@@ -111,39 +111,73 @@
 }
 
 /* ==============================
-   SWAP REQUEST CARDS
+   SWAP REQUEST TABLE
 ================================ */
 
-.swap-card {
-  background: #ffffff;
+.swap-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
   border: 1px solid #e2eaf5;
-  border-left: 4px solid #2864ed;
   border-radius: 10px;
-  padding: 22px;
-  margin: 18px 0;
-  box-shadow: 0 3px 10px rgba(30, 60, 100, 0.05);
 }
 
-.swap-card h3 {
-  color: #172b4d;
+.swap-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+  min-width: 850px;
+}
+
+.swap-table th {
+  background: #f1f5fb;
+  color: #263b5b;
+  font-weight: 600;
+  padding: 16px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e2eaf5;
+}
+
+.swap-table td {
+  padding: 14px 12px;
+  color: #475569;
+  font-size: 14px;
   border-bottom: 1px solid #e8edf5;
-  padding-bottom: 12px;
 }
 
-.swap-card strong {
-  color: #344966;
+.swap-table tbody tr:hover {
+  background: #f8faff;
 }
 
-/* Employee and manager action groups */
-.swap-card button {
-  min-width: 95px;
-  margin-top: 10px;
+.swap-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #eaf1ff;
+  color: #2864ed;
+  font-weight: 600;
+  font-size: 12px;
 }
 
-/* Error messages */
-.swap-container > p {
-  color: #dc3545;
-  font-weight: 500;
+.swap-table button {
+  padding: 8px 12px;
+  margin: 3px;
+  font-size: 12px;
+}
+
+.swap-table .swap-reject-btn {
+  background: #dc3545;
+}
+
+.swap-table .swap-reject-btn:hover:not(:disabled) {
+  background: #b52a37;
+}
+
+/* Responsive table */
+@media (max-width: 700px) {
+  .swap-table-wrapper {
+    overflow-x: auto;
+  }
 }
 
 /* ==============================
@@ -172,4 +206,181 @@
   .swap-container h2 {
     font-size: 22px;
   }
+}
+
+/* Scrollable Shift Swap Request Table */
+.swap-table-wrapper {
+  height: 450px;
+  overflow-y: auto;
+  overflow-x: auto;
+  border: 1px solid #e2eaf5;
+  border-radius: 10px;
+}
+
+.swap-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.swap-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #f1f5fb;
+}
+
+.swap-table tbody td {
+  padding: 14px;
+  border-bottom: 1px solid #e8edf5;
+}
+
+.swap-search-box {
+  margin: 20px 0;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.swap-search-box label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.swap-search-input {
+  position: relative;
+  width: 400px;
+  max-width: 100%;
+}
+
+.swap-search-input input {
+  width: 100%;
+  padding: 12px 40px 12px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  outline: none;
+}
+
+.swap-search-input input:focus {
+  border-color: #2864ed;
+  box-shadow: 0 0 0 3px rgba(40, 100, 237, 0.12);
+}
+
+.swap-search-input .search-icon {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .swap-search-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .swap-search-input {
+    width: 100%;
+  }
+}
+
+.swap-filter-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+  margin: 25px 0;
+  padding: 20px;
+  background: #f7f9ff;
+  border: 1px solid #e1e9f7;
+  border-radius: 10px;
+}
+
+.swap-search-box,
+.swap-month-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.swap-search-input {
+  position: relative;
+  flex: 1;
+}
+
+.swap-month-filter input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d8e0eb;
+  border-radius: 8px;
+}
+
+@media (max-width: 700px) {
+  .swap-filter-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .swap-search-box,
+  .swap-month-filter {
+    width: 100%;
+  }
+}
+
+.swap-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 20px;
+  margin-top: 15px;
+  background: #f7f9ff;
+  border-radius: 10px;
+  color: #718096;
+}
+
+.swap-pagination div {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.swap-pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .swap-pagination {
+    flex-direction: column;
+    gap: 15px;
+  }
+}
+
+/* Shift Swap Table Vertical Scroll */
+
+.swap-table-wrapper {
+  width: 100%;
+  max-height: 450px;
+  overflow-y: auto;
+  overflow-x: auto;
+  position: relative;
+  border-radius: 10px;
+  margin-top: 20px;
+}
+
+.swap-table-wrapper table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 900px;
+}
+
+.swap-table-wrapper thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #edf2f9;
 }
